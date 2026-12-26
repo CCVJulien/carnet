@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Carnet</title>
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Carnet">
+<link rel="icon" href="icone.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous" defer></script>
+<style id="s0">
+:root{color-scheme:light}body{margin:0;background:#1b4fc0;color:#fff;font:17px/1.5 Figtree,system-ui,sans-serif}
+#porte{min-height:100vh;min-height:100svh;display:grid;align-content:center;gap:14px;max-width:360px;margin:auto;padding:24px;box-sizing:border-box}
+#porte h1{font-size:40px;line-height:1.1;margin:0}#porte p{margin:0}#porte .l{display:grid;gap:6px;font-weight:600}
+#porte input[type=password]{font:inherit;padding:12px 14px;border:0;border-radius:10px;width:100%;box-sizing:border-box;color:#0c1f4a;background:#fff}
+#porte .r{display:flex;gap:10px;align-items:center;min-height:44px}#porte .r input{width:22px;height:22px}
+#porte button{font:inherit;font-weight:800;min-height:50px;border:0;border-radius:10px;background:#ffd400;color:#0c1f4a}
+#porte button:disabled{opacity:.6}#porte :focus-visible{outline:3px solid #ffd400;outline-offset:3px}#err{font-weight:600;min-height:1.5em}
+</style></head><body>
+<form id="porte" hidden><h1>Carnet</h1>
+<label class="l">Phrase de passe<input type="password" id="mdp" autocomplete="current-password" autocapitalize="none" required></label>
+<label class="r"><input type="checkbox" id="garde" checked>Retenir sur cet appareil</label>
+<button id="ouvre">Ouvrir</button><p id="err" role="alert"></p></form>
+<script>
+// icône d'écran d'accueil : l'iPhone veut une image PNG, dessinée ici
+try{const c=document.createElement('canvas');c.width=c.height=180;const x=c.getContext('2d');x.fillStyle='#1b4fc0';x.fillRect(0,0,180,180);x.fillStyle='#ffd400';x.beginPath();x.arc(90,70,42,0,7);x.fill();x.beginPath();x.moveTo(52,87);x.lineTo(128,87);x.lineTo(90,155);x.fill();x.fillStyle='#1b4fc0';x.beginPath();x.arc(90,70,17,0,7);x.fill();const l=document.createElement('link');l.rel='apple-touch-icon';l.href=c.toDataURL();document.head.append(l)}catch(e){}
+(async()=>{
+const $=i=>document.getElementById(i),b=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+const base=f=>new Promise((ok,ko)=>{const r=indexedDB.open('carnet',1);r.onupgradeneeded=()=>r.result.createObjectStore('c');r.onerror=()=>ko(r.error);r.onsuccess=()=>{const q=f(r.result.transaction('c','readwrite').objectStore('c'));q.onsuccess=()=>ok(q.result);q.onerror=()=>ko(q.error)}});
+let j;try{j=await(await fetch('carnet.json')).json()}catch(e){$('porte').hidden=false;$('err').textContent='Pas de réseau. Réessayez une fois connecté.';$('ouvre').disabled=true;return}
+async function ouvrir(k){
+ const z=await crypto.subtle.decrypt({name:'AES-GCM',iv:b(j.iv)},k,b(j.texte));
+ const h=await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+ if(document.readyState=='loading')await new Promise(r=>addEventListener('DOMContentLoaded',r,{once:true}));
+ const d=new DOMParser().parseFromString(h,'text/html'),js=[...d.querySelectorAll('script')].map(s=>{s.remove();return s.textContent});
+ await new Promise((r,x)=>{const l=document.createElement('link');l.rel='stylesheet';l.href='app.css';l.onload=r;l.onerror=x;document.head.append(l)});$('s0').remove();
+ document.title=d.title;document.body.replaceChildren(...[...d.body.childNodes].map(n=>document.adoptNode(n)));
+ for(const t of js){const s=document.createElement('script');s.textContent=t;document.body.append(s)}
+ const s=document.createElement('script');s.src='app.js';document.body.append(s);
+}
+try{const k=await base(s=>s.get(j.sel));if(k){await ouvrir(k);return}}catch(e){}
+$('porte').hidden=false;
+$('porte').onsubmit=async e=>{e.preventDefault();$('ouvre').disabled=true;$('err').textContent='Ouverture…';
+ try{const p=$('mdp').value.trim().toLowerCase().replace(/[\s-]+/g,'-'),g=$('garde').checked;
+  const k=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b(j.sel),iterations:j.n},await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['decrypt']);
+  await ouvrir(k);if(g)base(s=>s.put(k,j.sel)).catch(()=>{});
+ }catch(x){if(!$('err'))throw x;$('err').textContent=x.name=='OperationError'?'Phrase incorrecte. Vérifiez les cinq mots.':'Impossible d’ouvrir : mettez à jour votre navigateur.';$('ouvre').disabled=false}};
+})();
+</script></body></html>

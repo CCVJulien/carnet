@@ -1,0 +1,58 @@
+{
+const{S,D,TODO,BUD,T,V,Q}=window.CARNET;
+const $=i=>document.getElementById(i),esc=s=>s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+const tl=t=>`<a class="t" href="tel:${t.replace(/ /g,'')}">${t}</a>`;
+let done={};try{done=JSON.parse(localStorage.getItem('carnet-coches')||'{}')||{}}catch(e){}
+const save=()=>{try{localStorage.setItem('carnet-coches',JSON.stringify(done))}catch(e){}};
+const link=(id,k)=>{const p=S[id],q=encodeURIComponent(p[2]+', '+V);return'https://www.google.com/maps/'+(k?'search/?api=1&query='+q+(p[3]&&'&query_place_id='+p[3]):'dir/?api=1&destination='+q+(p[3]&&'&destination_place_id='+p[3])+'&travelmode=transit')};
+const act=id=>`<a href="${esc(link(id))}" target="_blank" rel="noopener">Itinéraire</a><a href="${esc(link(id,1))}" target="_blank" rel="noopener">Photos et avis</a>`;
+const hh=t=>t.replace(':','h').replace('h00','h');
+let day=Object.keys(D)[0],sel=null,pts=[];
+const map=$('map'),ok=!!window.L;let M,layer,lead,mk=[];
+if(ok){
+ M=L.map('lm',{zoomControl:false,attributionControl:true,zoomSnap:.25}).setView([0,0],2);
+ M.attributionControl.setPrefix(false);
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',referrerPolicy:'strict-origin-when-cross-origin'}).addTo(M);
+ lead=L.layerGroup().addTo(M);layer=L.layerGroup().addTo(M);M.on('zoomend',spread);
+}else $('lm').innerHTML='<p id="nomap">La carte a besoin de réseau. Le programme et les boutons restent utilisables.</p>';
+// épingles trop proches : on les écarte et un trait rouge montre l'endroit exact
+function spread(){
+ if(!mk.length)return;const P=pts.map(p=>{const q=M.latLngToLayerPoint([p.x,p.y]);return{x:q.x,y:q.y,a:q.x,b:q.y}});
+ for(let k=0;k<60;k++)for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const a=P[i],b=P[j];let dx=b.a-a.a,dy=b.b-a.b,d=Math.hypot(dx,dy);if(d>=34)continue;if(d<.1){dx=1;dy=.3;d=1}const m=(34-d)/2/d;a.a-=dx*m;a.b-=dy*m;b.a+=dx*m;b.b+=dy*m}
+ lead.clearLayers();const ll=P.map(p=>M.layerPointToLatLng([p.a,p.b]));
+ L.polyline(ll,{color:'#fff',weight:6,opacity:.85,interactive:false}).addTo(lead);L.polyline(ll,{color:'#1b4fc0',weight:3,dashArray:'2 7',interactive:false}).addTo(lead);
+ P.forEach((p,i)=>{mk[i].setLatLng(ll[i]);if(Math.hypot(p.a-p.x,p.b-p.y)>12){const t=[pts[i].x,pts[i].y];L.polyline([ll[i],t],{color:'#d32f2f',weight:2,interactive:false}).addTo(lead);L.circleMarker(t,{radius:4,color:'#fff',weight:2,fillColor:'#d32f2f',fillOpacity:1,interactive:false}).addTo(lead)}})}
+function fit(now){if(ok&&pts.length)M.fitBounds(pts.map(p=>[p.x,p.y]),{paddingTopLeft:[34,104],paddingBottomRight:[70,24],maxZoom:16,animate:!now})}
+function card(){const c=$('card'),i=pts.findIndex(p=>p.id==sel);if(i<0){c.hidden=true;c.innerHTML='';return}
+ const[t,h,x,o]=D[day].e.find(e=>e[3]&&e[3].id==sel);
+ c.innerHTML=`<h2>${i+1}. ${h}</h2><button id="cx" aria-label="Fermer la fiche">×</button><p class="m"><strong>${hh(t)}</strong>${o.prix?' · '+o.prix:''}</p><p>${x}</p><div class="act">${act(sel)}<button id="cp" aria-label="Étape précédente" ${i?'':'disabled'}>‹</button><button id="cn" aria-label="Étape suivante" ${i<pts.length-1?'':'disabled'}>›</button></div>`;c.hidden=false}
+function pick(id){sel=id;mark();card();if(!ok)return;const p=S[id],z=Math.max(M.getZoom(),16),q=M.project([p[0],p[1]],z);M.setView(M.unproject([q.x,q.y+$('card').offsetHeight/2-18],z),z)}
+function shut(){sel=null;mark();card()}
+function mark(){pts.forEach((p,i)=>{if(mk[i]){const b=mk[i].getElement().firstChild;b.className='pin'+(p.id==sel?' sel':'')+(done[p.id]?' ok':'');mk[i].setZIndexOffset(p.id==sel?1000:0)}const l=$('e-'+p.id);l.classList.toggle('sel',p.id==sel);l.classList.toggle('ok',!!done[p.id])})}
+function render(){const d=D[day];let n=0;pts=[];sel=null;$('jt').textContent=d.t;$('js').textContent=d.s;
+ $('list').innerHTML=d.e.map(([t,h,x,o])=>{const tt=`<time>${hh(t)}</time>`;
+  if(!o)return`<li class="mv">${tt}<p>${x}</p></li>`;
+  const p=S[o.id];pts.push({id:o.id,x:p[0],y:p[1],h});n++;
+  return`<li id="e-${o.id}">${tt}<div><button class="go" data-id="${o.id}"><h3><b>${n}</b><span>${h}</span></h3></button><p>${x}</p><p class="kv">${[o.prix&&`<strong>${o.prix}</strong>`,o.adr].filter(Boolean).join('<br>')}${o.tel?'<br>'+tl(o.tel):''}</p>${o.ask?`<p class="ask">À confirmer : ${o.ask[0].toLowerCase()+o.ask.slice(1)}</p>`:''}<div class="act">${act(o.id)}</div></div><input type="checkbox" class="ck" id="ck-${o.id}" data-id="${o.id}" aria-label="Fait : ${esc(h)}" ${done[o.id]?'checked':''}></li>`}).join('');
+ $('alt').innerHTML=d.a.map(a=>`<li>${a.replace(/\{(.+?)\}/g,(m,t)=>tl(t))}</li>`).join('');
+ if(ok){layer.clearLayers();mk=pts.map((p,i)=>L.marker([p.x,p.y],{keyboard:false,icon:L.divIcon({iconSize:[0,0],html:`<button class="pin" data-id="${p.id}" aria-label="${i+1}. ${esc(p.h)}"><svg viewBox="0 0 34 40"><path d="M17 39C13 32 2 25 2 16a15 15 0 0 1 30 0c0 9-11 16-15 23z"/></svg><b>${i+1}</b></button>`})}).addTo(layer).on('click',()=>pick(p.id)))}
+ mark();card();if(ok){fit(true);spread()}}
+function route(first){let k=location.hash.slice(1);if(!D[k]&&k!='infos'){const n=new Date(),q=n.getFullYear()==Q[0]&&n.getMonth()==Q[1]?n.getDate():0;k=Q[2][q]||Object.keys(D)[0]}
+ document.querySelectorAll('#nav a').forEach(a=>a.hash=='#'+k?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ const inf=k=='infos';$('p-infos').hidden=!inf;$('jour').hidden=inf;if(!inf){day=k;render()}else if(!pts.length)render();if(!first){document.body.classList.remove('big-map');$('zx').setAttribute('aria-pressed',false);if(ok)M.invalidateSize();if(!inf)fit(true);scrollTo(0,0)}}
+$('list').addEventListener('click',e=>{const b=e.target.closest('.go');if(b)pick(b.dataset.id)});
+document.addEventListener('change',e=>{if(e.target.className!='ck')return;const i=e.target.dataset.id;e.target.checked?done[i]=1:delete done[i];save();mark()});
+$('zi').onclick=()=>ok&&M.zoomIn(1);$('zo').onclick=()=>ok&&M.zoomOut(1);$('zf').onclick=()=>{shut();fit()};
+$('zx').onclick=()=>{const b=document.body.classList.toggle('big-map');$('zx').setAttribute('aria-pressed',b);$('zx').setAttribute('aria-label',b?'Revenir à la liste':'Grande carte');if(b)scrollTo(0,0);if(ok)M.invalidateSize();if(!sel)fit(true)};
+$('card').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id=='cx')return shut();const i=pts.findIndex(p=>p.id==sel)+(b.id=='cn'?1:-1);if(pts[i])pick(pts[i].id)});
+let me=null,seen=false;
+$('zl').onclick=()=>{if(!ok)return;const on=$('zl').getAttribute('aria-pressed')=='true';$('zl').setAttribute('aria-pressed',!on);if(on){M.stopLocate();if(me)me.remove();me=null;seen=false}else M.locate({watch:true,enableHighAccuracy:true})};
+if(ok){M.on('locationfound',e=>{if(!me)me=L.marker(e.latlng,{interactive:false,icon:L.divIcon({iconSize:[18,18],html:'<div class="me"></div>'})}).addTo(M);me.setLatLng(e.latlng);if(!seen){seen=true;M.setView(e.latlng,Math.max(M.getZoom(),15))}});
+ M.on('locationerror',()=>{M.stopLocate();$('zl').setAttribute('aria-pressed',false);const h=map.querySelector('h1'),t=h.textContent;h.textContent='Position indisponible';setTimeout(()=>h.textContent=T,2500)});
+ new ResizeObserver(()=>M.invalidateSize()).observe(map)}
+addEventListener('hashchange',()=>route());
+$('todo').innerHTML=TODO.map(([i,t,p])=>`<label><input type="checkbox" class="ck" id="td-${i}" data-id="td-${i}" ${done['td-'+i]?'checked':''}><span>${t}${p?'<br>'+tl(p):''}</span></label>`).join('');
+$('bud').innerHTML=BUD.map(([n,x])=>`<div class="bar"><span>${n}</span><i style="width:${x/Math.max(...BUD.map(b=>b[1]))*100}%"></i><b>${x} €</b></div>`).join('');
+route(true);
+
+}
