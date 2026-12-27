@@ -30,7 +30,7 @@ function pick(id){sel=id;mark();card();if(!ok)return;const p=S[id],z=Math.max(M.
 function shut(){sel=null;mark();card()}
 function mark(){pts.forEach((p,i)=>{if(mk[i]){const b=mk[i].getElement().firstChild;b.className='pin'+(p.id==sel?' sel':'')+(done[p.id]?' ok':'');mk[i].setZIndexOffset(p.id==sel?1000:0)}const l=$('e-'+p.id);l.classList.toggle('sel',p.id==sel);l.classList.toggle('ok',!!done[p.id])})}
 function render(){const d=D[day];let n=0;pts=[];sel=null;$('jt').textContent=d.t;$('js').textContent=d.s;
- $('list').innerHTML=d.e.map(([t,h,x,o])=>{const tt=`<time>${hh(t)}</time>`;
+ $('list').innerHTML=d.e.map(([t,h,x,o,w])=>{if(t=='leg')return`<li class="leg ${o}"><span aria-hidden="true">↓</span><p><b>${{pied:'À pied',choix:'Au choix',transport:'Transport'}[o]}</b> ${h}${x?' · '+x+' à pied':''}${w?`<br><small>${w[0].toUpperCase()+w.slice(1)}</small>`:''}</p></li>`;const tt=`<time>${hh(t)}</time>`;
   if(!o)return`<li class="mv">${tt}<p>${x}</p></li>`;
   const p=S[o.id];pts.push({id:o.id,x:p[0],y:p[1],h});n++;
   return`<li id="e-${o.id}">${tt}<div><button class="go" data-id="${o.id}"><h3><b>${n}</b><span>${h}</span></h3></button><p>${x}</p><p class="kv">${[o.prix&&`<strong>${o.prix}</strong>`,o.adr].filter(Boolean).join('<br>')}${o.tel?'<br>'+tl(o.tel):''}</p>${o.ask?`<p class="ask">À confirmer : ${o.ask[0].toLowerCase()+o.ask.slice(1)}</p>`:''}<div class="act">${act(o.id)}</div></div><input type="checkbox" class="ck" id="ck-${o.id}" data-id="${o.id}" aria-label="Fait : ${esc(h)}" ${done[o.id]?'checked':''}></li>`}).join('');
