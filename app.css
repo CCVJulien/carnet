@@ -68,3 +68,6 @@ a.t{font-weight:600;white-space:nowrap}
 #zl[aria-pressed=true]{background:var(--sun)}#z{top:8px;gap:4px}
 #nomap{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:60px 70px 20px 20px;color:#0c1f4a;background:#dfe6e9}
 .pin b{z-index:201}
+
+#list li.leg{padding:8px 0;font-size:15px}.leg>span{text-align:center;color:var(--mute);font-size:20px}.leg p{grid-column:2/4}
+.leg b{display:inline-block;padding:1px 9px;margin-right:4px;border-radius:99px;border:2px solid var(--river);font-size:14px}.leg.choix b{background:var(--sun);color:var(--on);border-color:var(--sun)}.leg.transport b{background:var(--river);color:#fff}.leg small{font-size:14px;color:var(--mute)}
